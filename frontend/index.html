@@ -18,6 +18,7 @@
             <div id="walletInfo" class="wallet-info hidden">
                 <span id="walletAddress"></span>
                 <span id="userRole" class="badge"></span>
+                <button id="logoutBtn" class="btn btn-danger" style="margin-left: 10px;">Logout</button>
             </div>
         </div>
 
@@ -77,49 +78,43 @@
 
                 <button id="uploadRecordBtn" class="btn btn-success">Upload & Add Record</button>
 
-                <hr style="margin: 20px 0;">
-                <p style="text-align: center; color: #6b7280; margin: 10px 0;">OR</p>
-                <hr style="margin: 20px 0;">
-
-                <!-- Manual IPFS Hash Entry -->
-                <div class="form-group">
-                    <label for="ipfsHash">Enter IPFS Hash Manually:</label>
-                    <input type="text" id="ipfsHash" placeholder="QmXXXXXXXXXXXXXXXXXXXXXX">
-                    <small>If you've already uploaded to IPFS</small>
-                </div>
-                <button id="addRecordBtn" class="btn btn-secondary">Add Record with Manual Hash</button>
+                <details style="margin-top: 20px;">
+                    <summary style="cursor: pointer; color: #6b7280; font-weight: 500; padding: 10px; background: #f9fafb; border-radius: 6px;">
+                        🔧 Advanced: Manual Record Entry (Click to expand)
+                    </summary>
+                    <div style="margin-top: 15px; padding: 15px; background: #fef3c7; border-radius: 8px; border: 1px solid #fbbf24;">
+                        <p style="color: #92400e; font-size: 13px; margin: 0 0 15px 0;">
+                            <strong>⚠️ Advanced Users Only:</strong> This is for users who have manually encrypted their PDF with AES-256 and uploaded it to IPFS. You must provide the IPFS CID and the AES key encrypted with your own public key.
+                        </p>
+                        <div class="form-group">
+                            <label for="ipfsHash">IPFS Hash (Encrypted PDF):</label>
+                            <input type="text" id="ipfsHash" placeholder="QmXXXXXXXXXXXXXXXXXXXXXX">
+                            <small>CID of your encrypted PDF JSON on IPFS</small>
+                        </div>
+                        <div class="form-group">
+                            <label for="manualEncryptedKey">Encrypted AES Key (hex):</label>
+                            <input type="text" id="manualEncryptedKey" placeholder="0x...">
+                            <small>AES key encrypted with your own public key</small>
+                        </div>
+                        <button id="addRecordBtn" class="btn btn-secondary">Add Record Manually</button>
+                    </div>
+                </details>
             </div>
 
             <!-- Grant/Revoke Access -->
             <div class="card">
                 <h3>Manage Doctor Access</h3>
+                <p class="info-text" style="color: #10b981; font-size: 14px; margin-bottom: 15px; background: #f0fdf4; padding: 10px; border-radius: 6px;">
+                    <strong>🔐 Automatic Encryption Key Sharing:</strong> When you grant access to a doctor, all your record encryption keys are automatically re-encrypted with the doctor's public key and shared. No manual key sharing needed!
+                </p>
                 <div class="form-group">
                     <label for="doctorAddress">Doctor Address:</label>
                     <input type="text" id="doctorAddress" placeholder="0x...">
                 </div>
                 <div class="btn-group">
-                    <button id="grantAccessBtn" class="btn btn-primary">Grant Access</button>
+                    <button id="grantAccessBtn" class="btn btn-primary">Grant Access & Share All Keys</button>
                     <button id="revokeAccessBtn" class="btn btn-danger">Revoke Access</button>
                 </div>
-            </div>
-
-            <!-- Share Keys -->
-            <div class="card">
-                <h3>Share Record Key with Doctor</h3>
-                <div class="form-group">
-                    <label for="shareDoctorAddress">Doctor Address:</label>
-                    <input type="text" id="shareDoctorAddress" placeholder="0x...">
-                </div>
-                <div class="form-group">
-                    <label for="shareRecordId">Record ID:</label>
-                    <input type="number" id="shareRecordId" placeholder="1">
-                </div>
-                <div class="form-group">
-                    <label for="aesKey">AES Key (hex):</label>
-                    <input type="text" id="aesKey" placeholder="0x...">
-                    <small>Note: In production, this should be encrypted with doctor's public key</small>
-                </div>
-                <button id="shareKeyBtn" class="btn btn-primary">Share Key</button>
             </div>
 
             <!-- My Records -->

@@ -135,6 +135,32 @@ contract PatientRecordSystem {
         emit DoctorRegistered(msg.sender, _name);
     }
 
+    /// @notice Update patient's public key (for when keys are lost)
+    /// @dev Allows re-registering with new keys if browser storage was cleared
+    function updatePatientPublicKey(bytes calldata _newPublicKey)
+        external
+        validateKeyBytes(_newPublicKey)
+    {
+        require(patients[msg.sender].isRegistered, "Not registered as patient");
+
+        patients[msg.sender].publicKey = _newPublicKey;
+
+        emit PatientRegistered(msg.sender);
+    }
+
+    /// @notice Update doctor's public key (for when keys are lost)
+    /// @dev Allows re-registering with new keys if browser storage was cleared
+    function updateDoctorPublicKey(bytes calldata _newPublicKey)
+        external
+        validateKeyBytes(_newPublicKey)
+    {
+        require(doctors[msg.sender].isRegistered, "Not registered as doctor");
+
+        doctors[msg.sender].publicKey = _newPublicKey;
+
+        emit DoctorRegistered(msg.sender, doctors[msg.sender].name);
+    }
+
     // -------- RECORD UPLOAD (PATIENT) -------- //
 
     /// @notice Patient uploads an encrypted PDF's IPFS CID, metadata, and encrypted AES key.

@@ -9,7 +9,7 @@ let currentAccount;
 let userRole = null; // 'patient' or 'doctor'
 
 // Contract configuration
-const CONTRACT_ADDRESS = '0x60357129256815f4b249A8f1F668Ca06adDcdd98'; // PatientRecordSystem deployed address
+const CONTRACT_ADDRESS = '0x893755C89befB1136cD275Fa9707737de3C49212'; // PatientRecordSystem deployed address (with encryption + key update functions)
 const CONTRACT_ABI = [
     {
         "inputs": [{"internalType": "string","name": "_ipfsHash","type": "string"},{"internalType": "string","name": "_metadata","type": "string"},{"internalType": "bytes","name": "_encryptedAESKey","type": "bytes"}],
@@ -89,6 +89,13 @@ const CONTRACT_ABI = [
         "type": "function"
     },
     {
+        "inputs": [{"internalType": "address","name": "patientAddr","type": "address"},{"internalType": "address","name": "doctorAddr","type": "address"}],
+        "name": "checkAccess",
+        "outputs": [{"internalType": "bool","name": "","type": "bool"}],
+        "stateMutability": "view",
+        "type": "function"
+    },
+    {
         "inputs": [{"internalType": "address","name": "addr","type": "address"}],
         "name": "isDoctor",
         "outputs": [{"internalType": "bool","name": "","type": "bool"}],
@@ -105,6 +112,20 @@ const CONTRACT_ABI = [
     {
         "inputs": [{"internalType": "bytes","name": "_publicKey","type": "bytes"},{"internalType": "string","name": "_name","type": "string"}],
         "name": "registerDoctor",
+        "outputs": [],
+        "stateMutability": "nonpayable",
+        "type": "function"
+    },
+    {
+        "inputs": [{"internalType": "bytes","name": "_newPublicKey","type": "bytes"}],
+        "name": "updatePatientPublicKey",
+        "outputs": [],
+        "stateMutability": "nonpayable",
+        "type": "function"
+    },
+    {
+        "inputs": [{"internalType": "bytes","name": "_newPublicKey","type": "bytes"}],
+        "name": "updateDoctorPublicKey",
         "outputs": [],
         "stateMutability": "nonpayable",
         "type": "function"
@@ -184,20 +205,40 @@ async function checkUserRole() {
         const isPatient = await contract.methods.isPatient(currentAccount).call();
         const isDoctor = await contract.methods.isDoctor(currentAccount).call();
 
+        // Check if keys exist in sessionStorage
+        const keyPair = CryptoUtils.getKeyPair(currentAccount);
+        const hasKeys = keyPair && keyPair.publicKey && keyPair.publicKey.includes('-----BEGIN PUBLIC KEY-----');
+
         if (isPatient) {
             userRole = 'patient';
             document.getElementById('userRole').textContent = 'Patient';
             document.getElementById('userRole').classList.add('badge', 'patient');
-            document.getElementById('patientDashboard').classList.remove('hidden');
-            document.getElementById('utilitySection').classList.remove('hidden');
+
+            if (!hasKeys) {
+                // Registered on blockchain but no keys in browser
+                console.warn('⚠️ You are registered on blockchain but have no keys in this browser');
+                showError('Your encryption keys are missing. Please re-register to generate new keys for this browser.');
+                document.getElementById('registrationSection').classList.remove('hidden');
+            } else {
+                document.getElementById('patientDashboard').classList.remove('hidden');
+                document.getElementById('utilitySection').classList.remove('hidden');
+            }
         } else if (isDoctor) {
             userRole = 'doctor';
             document.getElementById('userRole').textContent = 'Doctor';
             document.getElementById('userRole').classList.add('badge', 'doctor');
-            document.getElementById('doctorDashboard').classList.remove('hidden');
-            document.getElementById('utilitySection').classList.remove('hidden');
+
+            if (!hasKeys) {
+                // Registered on blockchain but no keys in browser
+                console.warn('⚠️ You are registered on blockchain but have no keys in this browser');
+                showError('Your encryption keys are missing. Please re-register to generate new keys for this browser.');
+                document.getElementById('registrationSection').classList.remove('hidden');
+            } else {
+                document.getElementById('doctorDashboard').classList.remove('hidden');
+                document.getElementById('utilitySection').classList.remove('hidden');
+            }
         } else {
-            // Not registered
+            // Not registered on blockchain
             document.getElementById('registrationSection').classList.remove('hidden');
         }
     } catch (error) {
@@ -215,6 +256,33 @@ function handleAccountsChanged(accounts) {
     }
 }
 
+// Logout function
+function logout() {
+    if (confirm('Are you sure you want to logout? This will clear your private keys from this browser.\n\nYou will need to register again to generate new keys.')) {
+        console.log('Logging out...');
+
+        // Clear private keys from sessionStorage
+        if (currentAccount) {
+            CryptoUtils.clearKeyPair(currentAccount);
+            console.log('Cleared key pair for:', currentAccount);
+        }
+
+        // Clear all session and local storage
+        sessionStorage.clear();
+        localStorage.clear();
+        console.log('SessionStorage and localStorage cleared');
+
+        // Show success and reload
+        showSuccess('Logged out successfully. Redirecting...');
+
+        // Disconnect wallet and reload
+        setTimeout(() => {
+            // Force full page reload to clear all state
+            window.location.href = window.location.origin + window.location.pathname;
+        }, 1000);
+    }
+}
+
 // Registration
 async function register() {
     const userType = document.querySelector('input[name="userType"]:checked').value;
@@ -226,23 +294,39 @@ async function register() {
 
         console.log('Starting registration as:', userType);
 
+        // Check if already registered on blockchain
+        const isPatient = await contract.methods.isPatient(currentAccount).call();
+        const isDoctor = await contract.methods.isDoctor(currentAccount).call();
+        const isAlreadyRegistered = isPatient || isDoctor;
+
         // Generate key pair for the user
         console.log('Generating key pair...');
         const keyPair = await CryptoUtils.generateKeyPair();
-        console.log('Key pair generated, public key length:', keyPair.publicKey.length);
+        console.log('✓ RSA-2048 key pair generated');
+        console.log('✓ Key pair generated, public key PEM length:', keyPair.publicKey.length);
 
-        const publicKeyBytes = CryptoUtils.hexToBytes(keyPair.publicKey);
-        console.log('Public key bytes length:', publicKeyBytes.length);
+        // Convert PEM public key to bytes for blockchain storage
+        const publicKeyBytes = CryptoUtils.publicKeyToBytes(keyPair.publicKey);
+        console.log('✓ Public key bytes length:', publicKeyBytes.length);
 
         if (publicKeyBytes.length > 512) {
             throw new Error('Public key too large: ' + publicKeyBytes.length + ' bytes (max 512)');
         }
 
         if (userType === 'patient') {
-            console.log('Submitting patient registration transaction...');
-            const tx = await contract.methods.registerPatient(publicKeyBytes).send({ from: currentAccount });
-            console.log('Patient registered! Tx:', tx.transactionHash);
-            showSuccess('Registered as Patient successfully!');
+            if (isAlreadyRegistered && isPatient) {
+                // Update existing patient public key
+                console.log('✓ Updating patient public key...');
+                const tx = await contract.methods.updatePatientPublicKey(publicKeyBytes).send({ from: currentAccount });
+                console.log('✓ Patient public key updated! Tx:', tx.transactionHash);
+                showSuccess('New encryption keys generated and registered successfully!');
+            } else {
+                // New registration
+                console.log('✓ Submitting patient registration transaction...');
+                const tx = await contract.methods.registerPatient(publicKeyBytes).send({ from: currentAccount });
+                console.log('✓ Patient registered! Tx:', tx.transactionHash);
+                showSuccess('Registered as Patient successfully!');
+            }
 
             // Update UI for patient
             userRole = 'patient';
@@ -256,10 +340,20 @@ async function register() {
             if (!doctorName) {
                 throw new Error('Please enter doctor name');
             }
-            console.log('Submitting doctor registration transaction...');
-            const tx = await contract.methods.registerDoctor(publicKeyBytes, doctorName).send({ from: currentAccount });
-            console.log('Doctor registered! Tx:', tx.transactionHash);
-            showSuccess('Registered as Doctor successfully!');
+
+            if (isAlreadyRegistered && isDoctor) {
+                // Update existing doctor public key
+                console.log('✓ Updating doctor public key...');
+                const tx = await contract.methods.updateDoctorPublicKey(publicKeyBytes).send({ from: currentAccount });
+                console.log('✓ Doctor public key updated! Tx:', tx.transactionHash);
+                showSuccess('New encryption keys generated and registered successfully!');
+            } else {
+                // New registration
+                console.log('✓ Submitting doctor registration transaction...');
+                const tx = await contract.methods.registerDoctor(publicKeyBytes, doctorName).send({ from: currentAccount });
+                console.log('✓ Doctor registered! Tx:', tx.transactionHash);
+                showSuccess('Registered as Doctor successfully!');
+            }
 
             // Update UI for doctor
             userRole = 'doctor';
@@ -273,7 +367,17 @@ async function register() {
         // Store key pair
         CryptoUtils.storeKeyPair(currentAccount, keyPair);
 
-        console.log('Registration complete! Dashboard loaded.');
+        // Verify storage
+        const storedKeyPair = CryptoUtils.getKeyPair(currentAccount);
+        if (storedKeyPair && storedKeyPair.publicKey) {
+            console.log('✓ Key pair verified in sessionStorage');
+            console.log('✓ Public key format:', storedKeyPair.publicKey.substring(0, 50) + '...');
+            console.log('✓ Private key exists:', storedKeyPair.privateKey ? 'Yes' : 'No');
+        } else {
+            console.error('❌ Failed to verify key pair in sessionStorage!');
+        }
+
+        console.log('✓ Registration complete!');
         registerBtn.disabled = false;
         registerBtn.textContent = 'Register';
     } catch (error) {
@@ -332,13 +436,13 @@ async function uploadAndAddRecord() {
         const encryptedBlob = CryptoUtils.createEncryptedBlob(encryptedData, iv);
         console.log('Encrypted blob created, size:', encryptedBlob.size, 'bytes');
 
-        // Step 4: Upload encrypted PDF to IPFS
-        uploadStatus.textContent = 'Uploading to IPFS...';
+        // Step 4: Upload encrypted PDF to IPFS via Pinata (accessible from any device)
+        uploadStatus.textContent = 'Uploading to IPFS via Pinata...';
         const ipfsHash = await IPFSHelper.uploadFile(encryptedBlob, (progress) => {
             const adjustedProgress = 30 + (progress * 0.3); // 30% to 60%
             progressBar.style.width = adjustedProgress + '%';
             uploadStatus.textContent = `Uploading to IPFS... ${Math.round(progress)}%`;
-        }, 'simulated', true); // skipValidation = true for blob
+        }, 'pinata', true); // Use Pinata for reliable IPFS uploads
 
         console.log('Encrypted PDF uploaded to IPFS:', ipfsHash);
         progressBar.style.width = '60%';
@@ -347,7 +451,14 @@ async function uploadAndAddRecord() {
         uploadStatus.textContent = 'Encrypting AES key...';
         const keyPair = CryptoUtils.getKeyPair(currentAccount);
         if (!keyPair || !keyPair.publicKey) {
-            throw new Error('Public key not found. Please log out and log in again.');
+            throw new Error('Public key not found. Please clear browser data and register again.');
+        }
+
+        // Check if public key is in correct PEM format
+        if (!keyPair.publicKey.includes('-----BEGIN PUBLIC KEY-----')) {
+            console.error('Public key is not in PEM format:', keyPair.publicKey.substring(0, 50));
+            throw new Error('Public key is in wrong format. Please clear sessionStorage and register again:\n\n' +
+                           'In console, run: sessionStorage.clear(); location.reload();');
         }
 
         // Step 6: Encrypt AES key with patient's own public key
@@ -383,22 +494,32 @@ async function uploadAndAddRecord() {
     }
 }
 
-// Add record with manual IPFS hash
+// Add record with manual IPFS hash (Advanced users only - requires pre-encrypted data)
 async function addRecord() {
     const ipfsHash = document.getElementById('ipfsHash').value;
     const metadata = document.getElementById('metadata').value;
+    const encryptedKeyHex = document.getElementById('manualEncryptedKey').value;
 
     if (!ipfsHash || !metadata) {
         showError('Please fill in all fields');
         return;
     }
 
+    if (!encryptedKeyHex || encryptedKeyHex.length < 10) {
+        showError('Please provide the encrypted AES key (hex format). Use the "Upload & Add Record" button for automatic encryption.');
+        return;
+    }
+
     try {
-        const tx = await contract.methods.addRecord(ipfsHash, metadata).send({ from: currentAccount });
+        // Convert hex to bytes
+        const encryptedKeyBytes = CryptoUtils.hexToBytes(encryptedKeyHex);
+
+        const tx = await contract.methods.addRecord(ipfsHash, metadata, encryptedKeyBytes).send({ from: currentAccount });
         showSuccess('Record added successfully! Transaction: ' + tx.transactionHash);
 
         document.getElementById('ipfsHash').value = '';
         document.getElementById('metadata').value = '';
+        document.getElementById('manualEncryptedKey').value = '';
     } catch (error) {
         showError('Failed to add record: ' + error.message);
     }
@@ -416,6 +537,19 @@ async function grantAccess() {
     try {
         grantBtn.disabled = true;
         grantBtn.textContent = 'Processing...';
+
+        // Validate: Check if doctor is registered
+        console.log('Checking if doctor is registered:', doctorAddress);
+        const isDoctorRegistered = await contract.methods.isDoctor(doctorAddress).call();
+        if (!isDoctorRegistered) {
+            throw new Error('This address is not registered as a doctor. Please ask them to register first.');
+        }
+
+        // Validate: Check if already has access
+        const hasAccess = await contract.methods.checkAccess(currentAccount, doctorAddress).call();
+        if (hasAccess) {
+            throw new Error('This doctor already has access to your records.');
+        }
 
         // Step 1: Grant access permission
         console.log('Granting access to doctor:', doctorAddress);
@@ -520,30 +654,7 @@ async function revokeAccess() {
     }
 }
 
-async function shareKey() {
-    const doctorAddress = document.getElementById('shareDoctorAddress').value;
-    const recordId = document.getElementById('shareRecordId').value;
-    const aesKey = document.getElementById('aesKey').value;
-
-    if (!web3.utils.isAddress(doctorAddress) || !recordId || !aesKey) {
-        showError('Please fill in all fields');
-        return;
-    }
-
-    try {
-        // In production, encrypt the AES key with the doctor's public key
-        // For now, we'll use the key as-is wrapped in bytes
-        const keyBytes = CryptoUtils.hexToBytes(aesKey);
-
-        await contract.methods.shareKeyWithDoctor(doctorAddress, recordId, keyBytes).send({ from: currentAccount });
-        showSuccess('Key shared with doctor successfully!');
-
-        document.getElementById('shareRecordId').value = '';
-        document.getElementById('aesKey').value = '';
-    } catch (error) {
-        showError('Failed to share key: ' + error.message);
-    }
-}
+// Manual key sharing removed - now automatic via grantAccess()
 
 async function loadMyRecords() {
     try {
@@ -763,6 +874,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Wallet
     document.getElementById('connectWallet').addEventListener('click', connectWallet);
+    document.getElementById('logoutBtn')?.addEventListener('click', logout);
 
     // Registration
     document.getElementById('registerBtn').addEventListener('click', register);
@@ -782,7 +894,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('addRecordBtn')?.addEventListener('click', addRecord);
     document.getElementById('grantAccessBtn')?.addEventListener('click', grantAccess);
     document.getElementById('revokeAccessBtn')?.addEventListener('click', revokeAccess);
-    document.getElementById('shareKeyBtn')?.addEventListener('click', shareKey);
     document.getElementById('loadMyRecordsBtn')?.addEventListener('click', loadMyRecords);
 
     // Doctor actions

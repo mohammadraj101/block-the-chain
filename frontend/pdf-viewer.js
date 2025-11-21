@@ -53,14 +53,15 @@ const PDFViewer = {
 
             // Step 4: Fetch encrypted PDF from IPFS
             const ipfsUrl = IPFSHelper.getIPFSUrl(record.ipfsHash);
-            console.log('Fetching encrypted PDF from:', ipfsUrl);
+            console.log('Fetching encrypted PDF from IPFS:', ipfsUrl);
 
             const response = await fetch(ipfsUrl);
             if (!response.ok) {
-                throw new Error('Failed to fetch PDF from IPFS');
+                throw new Error(`Failed to fetch PDF from IPFS (Status: ${response.status}). The file may not be available on the IPFS network yet (can take a few minutes to propagate).`);
             }
 
             const encryptedDataJson = await response.text();
+            console.log('Encrypted PDF fetched from IPFS successfully');
 
             // Step 5: Parse encrypted blob
             const { encryptedData, iv } = CryptoUtils.parseEncryptedBlob(encryptedDataJson);

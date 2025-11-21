@@ -5,9 +5,9 @@
 
 const IPFSHelper = {
     // Pinata configuration (free tier)
-    // Users can get their own API keys from https://pinata.cloud
-    PINATA_API_KEY: '', // Leave empty - user will provide or use public gateway
-    PINATA_SECRET_KEY: '',
+    // Get your API keys from https://pinata.cloud
+    PINATA_API_KEY: 'b27c4fd4e49f32990d1a',
+    PINATA_SECRET_KEY: '78f6a2ab0ba4ad62dfc929bdb04f00ce686714735307a392236d55e51b4ab121',
     PINATA_UPLOAD_URL: 'https://api.pinata.cloud/pinning/pinFileToIPFS',
 
     /**
@@ -19,16 +19,20 @@ const IPFSHelper = {
     uploadToPinata: async function(file, progressCallback) {
         // Check if API keys are configured
         if (!this.PINATA_API_KEY || !this.PINATA_SECRET_KEY) {
-            throw new Error('Pinata API keys not configured. Please set them in ipfs-helper.js or use manual upload.');
+            throw new Error('Pinata API keys not configured. Please set them in ipfs-helper.js');
         }
+
+        console.log('Uploading to Pinata IPFS...');
+        console.log('File size:', file.size, 'bytes');
+        console.log('File type:', file.type);
 
         const formData = new FormData();
         formData.append('file', file);
 
         const metadata = JSON.stringify({
-            name: file.name,
+            name: file.name || 'encrypted-medical-record.json',
             keyvalues: {
-                type: 'medical-record',
+                type: 'encrypted-medical-record',
                 uploadDate: new Date().toISOString()
             }
         });
@@ -46,29 +50,38 @@ const IPFSHelper = {
                 xhr.upload.addEventListener('progress', (e) => {
                     if (e.lengthComputable) {
                         const percentComplete = (e.loaded / e.total) * 100;
+                        console.log('Upload progress:', Math.round(percentComplete) + '%');
                         if (progressCallback) progressCallback(percentComplete);
                     }
                 });
 
                 xhr.addEventListener('load', () => {
+                    console.log('Pinata response status:', xhr.status);
                     if (xhr.status === 200) {
                         const response = JSON.parse(xhr.responseText);
+                        console.log('✓ Uploaded to Pinata IPFS:', response.IpfsHash);
+                        console.log('✓ File size:', response.PinSize, 'bytes');
                         resolve(response.IpfsHash);
                     } else {
-                        reject(new Error('Upload failed: ' + xhr.statusText));
+                        console.error('Pinata upload failed:', xhr.status, xhr.responseText);
+                        reject(new Error('Pinata upload failed: ' + xhr.status + ' - ' + xhr.statusText));
                     }
                 });
 
-                xhr.addEventListener('error', () => {
-                    reject(new Error('Upload failed'));
+                xhr.addEventListener('error', (e) => {
+                    console.error('Network error during Pinata upload:', e);
+                    reject(new Error('Network error during Pinata upload'));
                 });
 
                 xhr.open('POST', this.PINATA_UPLOAD_URL);
                 xhr.setRequestHeader('pinata_api_key', this.PINATA_API_KEY);
                 xhr.setRequestHeader('pinata_secret_api_key', this.PINATA_SECRET_KEY);
+
+                console.log('Sending request to Pinata...');
                 xhr.send(formData);
             });
         } catch (error) {
+            console.error('Pinata upload error:', error);
             throw new Error('Failed to upload to Pinata: ' + error.message);
         }
     },
@@ -86,13 +99,15 @@ const IPFSHelper = {
     },
 
     /**
-     * Upload using local IPFS node
-     * @param {File} file - The file to upload
+     * Upload to public IPFS gateway (web3.storage / nft.storage style)
+     * Works without API keys for small files
+     * @param {File|Blob} file - The file to upload
      * @param {Function} progressCallback - Callback for upload progress
      * @returns {Promise<string>} IPFS hash (CID)
      */
-    uploadToLocalIPFS: async function(file, progressCallback) {
-        const IPFS_API_URL = 'http://localhost:5001/api/v0';
+    uploadToPublicIPFS: async function(file, progressCallback) {
+        // Using a public IPFS upload endpoint
+        const IPFS_UPLOAD_URL = 'https://ipfs.infura.io:5001/api/v0/add';
 
         const formData = new FormData();
         formData.append('file', file);
@@ -100,30 +115,32 @@ const IPFSHelper = {
         try {
             if (progressCallback) progressCallback(10);
 
-            const response = await fetch(`${IPFS_API_URL}/add`, {
+            const response = await fetch(IPFS_UPLOAD_URL, {
                 method: 'POST',
                 body: formData
             });
 
-            if (progressCallback) progressCallback(90);
+            if (progressCallback) progressCallback(70);
 
             if (!response.ok) {
-                throw new Error('IPFS upload failed');
+                throw new Error('Public IPFS upload failed. Try using Pinata with API keys.');
             }
 
             const data = await response.json();
 
             if (progressCallback) progressCallback(100);
 
+            console.log('Uploaded to public IPFS:', data.Hash);
             return data.Hash;
         } catch (error) {
-            throw new Error('Local IPFS node not available. Make sure IPFS daemon is running on localhost:5001');
+            console.error('Public IPFS upload error:', error);
+            throw new Error('Public IPFS upload failed: ' + error.message + '. Consider using Pinata with API keys for production.');
         }
     },
 
     /**
      * Simulate file upload (for testing without real IPFS)
-     * Generates a fake IPFS hash
+     * Generates a fake IPFS hash and stores data in localStorage
      * @param {File|Blob} file - The file or blob to upload
      * @param {Function} progressCallback - Callback for upload progress
      * @returns {Promise<string>} Fake IPFS hash (CID)
@@ -140,7 +157,44 @@ const IPFSHelper = {
         console.log('Simulated IPFS upload:', hash);
         console.log('File/Blob size:', file.size, 'bytes', 'Type:', file.type);
 
+        // Store the file content in localStorage for later retrieval
+        try {
+            const reader = new FileReader();
+            const fileData = await new Promise((resolve, reject) => {
+                reader.onload = (e) => resolve(e.target.result);
+                reader.onerror = reject;
+                reader.readAsText(file);
+            });
+
+            // Store with the hash as key
+            localStorage.setItem(`ipfs_${hash}`, fileData);
+            console.log('Stored encrypted data in localStorage with key:', `ipfs_${hash}`);
+        } catch (error) {
+            console.warn('Failed to store in localStorage:', error);
+            // Continue anyway - upload still works
+        }
+
         return hash;
+    },
+
+    /**
+     * Retrieve simulated IPFS file from localStorage
+     * @param {string} hash - IPFS hash
+     * @returns {string|null} File content or null
+     */
+    getSimulatedFile: function(hash) {
+        try {
+            const data = localStorage.getItem(`ipfs_${hash}`);
+            if (data) {
+                console.log('Retrieved encrypted data from localStorage for hash:', hash);
+                return data;
+            }
+            console.warn('No data found in localStorage for hash:', hash);
+            return null;
+        } catch (error) {
+            console.error('Failed to retrieve from localStorage:', error);
+            return null;
+        }
     },
 
     /**
@@ -178,6 +232,11 @@ const IPFSHelper = {
             }
         }
 
+        // Warn about large files in simulated mode
+        if (method === 'simulated' && file.size > 2 * 1024 * 1024) {
+            console.warn(`File size is ${(file.size / 1024 / 1024).toFixed(2)} MB. localStorage has ~5MB limit. Consider using a smaller file for testing.`);
+        }
+
         if (file.size > 10 * 1024 * 1024) { // 10MB limit
             throw new Error('File size must be less than 10MB');
         }
@@ -187,14 +246,16 @@ const IPFSHelper = {
             case 'pinata':
                 return await this.uploadToPinata(file, progressCallback);
 
-            case 'local':
-                return await this.uploadToLocalIPFS(file, progressCallback);
+            case 'public':
+                return await this.uploadToPublicIPFS(file, progressCallback);
 
             case 'simulated':
+                console.warn('⚠️ SIMULATED MODE: Files stored in localStorage - NOT accessible from other devices!');
+                console.warn('⚠️ Use method="public" for real IPFS that works across devices');
                 return await this.uploadSimulated(file, progressCallback);
 
             default:
-                throw new Error('Invalid upload method');
+                throw new Error('Invalid upload method. Use: "public", "pinata", or "simulated"');
         }
     },
 

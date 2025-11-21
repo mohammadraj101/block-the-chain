@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test PDF Generator</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 { color: #2563eb; margin-top: 0; }
+        button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 5px;
+        }
+        button:hover { background: #1d4ed8; }
+        .info {
+            background: #dbeafe;
+            padding: 15px;
+            border-radius: 6px;
+            margin: 20px 0;
+            border-left: 4px solid #2563eb;
+        }
+        #status {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 6px;
+            display: none;
+        }
+        .success {
+            background: #d1fae5;
+            color: #065f46;
+            border-left: 4px solid #10b981;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>🔬 Test PDF Generator</h1>
+        <p>Generate small test PDFs for testing the encrypted patient record system.</p>
+
+        <div class="info">
+            <strong>💡 Why use this?</strong><br>
+            localStorage has a ~5MB limit. Large PDFs (>2MB) will fail to store in simulated IPFS mode.
+            Use these small test PDFs instead!
+        </div>
+
+        <button onclick="generateSmallPDF()">Generate Small PDF (10 KB)</button>
+        <button onclick="generateMediumPDF()">Generate Medium PDF (100 KB)</button>
+        <button onclick="generateLargePDF()">Generate Large PDF (500 KB)</button>
+
+        <div id="status"></div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script>
+        function showStatus(message, isSuccess = true) {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = isSuccess ? 'success' : 'error';
+            status.style.display = 'block';
+        }
+
+        function generateSmallPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+
+            doc.setFontSize(20);
+            doc.text('Medical Record - Test Document', 20, 20);
+
+            doc.setFontSize(12);
+            doc.text('Patient: Test Patient', 20, 40);
+            doc.text('Date: ' + new Date().toLocaleDateString(), 20, 50);
+            doc.text('Record Type: X-Ray', 20, 60);
+
+            doc.text('This is a small test PDF for encrypted medical records.', 20, 80);
+            doc.text('File size: ~10 KB', 20, 90);
+
+            // Download
+            doc.save('test-medical-record-small.pdf');
+            showStatus('✅ Small PDF generated (~10 KB) - Perfect for testing!');
+        }
+
+        function generateMediumPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+
+            doc.setFontSize(20);
+            doc.text('Medical Record - Test Document', 20, 20);
+
+            doc.setFontSize(12);
+            doc.text('Patient: Test Patient', 20, 40);
+            doc.text('Date: ' + new Date().toLocaleDateString(), 20, 50);
+            doc.text('Record Type: Blood Test Results', 20, 60);
+
+            // Add more content
+            let y = 80;
+            for (let i = 0; i < 50; i++) {
+                doc.text(`Test line ${i + 1}: Sample medical data for testing purposes.`, 20, y);
+                y += 10;
+                if (y > 280) {
+                    doc.addPage();
+                    y = 20;
+                }
+            }
+
+            doc.save('test-medical-record-medium.pdf');
+            showStatus('✅ Medium PDF generated (~100 KB) - Good for testing!');
+        }
+
+        function generateLargePDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+
+            doc.setFontSize(20);
+            doc.text('Medical Record - Comprehensive Report', 20, 20);
+
+            doc.setFontSize(12);
+            doc.text('Patient: Test Patient', 20, 40);
+            doc.text('Date: ' + new Date().toLocaleDateString(), 20, 50);
+            doc.text('Record Type: Complete Medical History', 20, 60);
+
+            // Add lots of content
+            let y = 80;
+            for (let i = 0; i < 200; i++) {
+                doc.text(`Record entry ${i + 1}: Detailed medical information and test results.`, 20, y);
+                y += 10;
+                if (y > 280) {
+                    doc.addPage();
+                    y = 20;
+                }
+            }
+
+            doc.save('test-medical-record-large.pdf');
+            showStatus('✅ Large PDF generated (~500 KB) - Still within localStorage limits!');
+        }
+    </script>
+</body>
+</html>

@@ -149,21 +149,34 @@ const CryptoUtils = {
      */
     encryptAESKeyWithRSA: function(aesKey, publicKeyPEM) {
         try {
+            console.log('Encrypting AES key with RSA...');
+            console.log('Public key PEM length:', publicKeyPEM ? publicKeyPEM.length : 'null');
+            console.log('Public key starts with:', publicKeyPEM ? publicKeyPEM.substring(0, 50) : 'null');
+
+            if (!publicKeyPEM || publicKeyPEM.length < 100) {
+                throw new Error('Invalid or missing public key');
+            }
+
             const encrypt = new JSEncrypt();
             encrypt.setPublicKey(publicKeyPEM);
 
             // Convert AES key to hex string
             const aesKeyHex = aesKey.toString(CryptoJS.enc.Hex);
+            console.log('AES key hex length:', aesKeyHex.length, 'characters (', aesKeyHex.length / 2, 'bytes)');
 
             // Encrypt with RSA
             const encrypted = encrypt.encrypt(aesKeyHex);
 
             if (!encrypted) {
-                throw new Error('RSA encryption returned null');
+                console.error('JSEncrypt.encrypt() returned null/false');
+                console.error('This usually means the public key is invalid or not in PEM format');
+                throw new Error('RSA encryption returned null - check public key format');
             }
 
+            console.log('AES key encrypted successfully, encrypted length:', encrypted.length);
             return encrypted;
         } catch (error) {
+            console.error('RSA encryption error:', error);
             throw new Error('Failed to encrypt AES key: ' + error.message);
         }
     },
