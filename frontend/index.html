@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Patient Record System - Blockchain</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🏥 Patient Record System</h1>
+            <p class="subtitle">Decentralized Medical Records on Blockchain</p>
+        </header>
+
+        <div class="wallet-section">
+            <button id="connectWallet" class="btn btn-primary">Connect Wallet</button>
+            <div id="walletInfo" class="wallet-info hidden">
+                <span id="walletAddress"></span>
+                <span id="userRole" class="badge"></span>
+            </div>
+        </div>
+
+        <div id="errorMessage" class="error-message hidden"></div>
+        <div id="successMessage" class="success-message hidden"></div>
+
+        <!-- Registration Section -->
+        <section id="registrationSection" class="section hidden">
+            <h2>Registration</h2>
+            <div class="form-group">
+                <label>Register As:</label>
+                <div class="radio-group">
+                    <label>
+                        <input type="radio" name="userType" value="patient" checked>
+                        Patient
+                    </label>
+                    <label>
+                        <input type="radio" name="userType" value="doctor">
+                        Doctor
+                    </label>
+                </div>
+            </div>
+            <div id="doctorNameField" class="form-group hidden">
+                <label for="doctorName">Doctor Name:</label>
+                <input type="text" id="doctorName" placeholder="Enter your name">
+            </div>
+            <button id="registerBtn" class="btn btn-primary">Register</button>
+        </section>
+
+        <!-- Patient Dashboard -->
+        <section id="patientDashboard" class="section hidden">
+            <h2>Patient Dashboard</h2>
+
+            <!-- Add Record -->
+            <div class="card">
+                <h3>Upload New Medical Record</h3>
+
+                <!-- File Upload -->
+                <div class="form-group">
+                    <label for="recordFile">Select PDF File:</label>
+                    <input type="file" id="recordFile" accept=".pdf" class="file-input">
+                    <small>Upload your medical record (PDF only)</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="metadata">Description:</label>
+                    <input type="text" id="metadata" placeholder="X-Ray - Left Arm - 2024-01-15">
+                    <small>Brief description of the medical record</small>
+                </div>
+
+                <div id="uploadProgress" class="upload-progress hidden">
+                    <div class="progress-bar">
+                        <div id="progressBarFill" class="progress-bar-fill"></div>
+                    </div>
+                    <p id="uploadStatus">Uploading...</p>
+                </div>
+
+                <button id="uploadRecordBtn" class="btn btn-success">Upload & Add Record</button>
+
+                <hr style="margin: 20px 0;">
+                <p style="text-align: center; color: #6b7280; margin: 10px 0;">OR</p>
+                <hr style="margin: 20px 0;">
+
+                <!-- Manual IPFS Hash Entry -->
+                <div class="form-group">
+                    <label for="ipfsHash">Enter IPFS Hash Manually:</label>
+                    <input type="text" id="ipfsHash" placeholder="QmXXXXXXXXXXXXXXXXXXXXXX">
+                    <small>If you've already uploaded to IPFS</small>
+                </div>
+                <button id="addRecordBtn" class="btn btn-secondary">Add Record with Manual Hash</button>
+            </div>
+
+            <!-- Grant/Revoke Access -->
+            <div class="card">
+                <h3>Manage Doctor Access</h3>
+                <div class="form-group">
+                    <label for="doctorAddress">Doctor Address:</label>
+                    <input type="text" id="doctorAddress" placeholder="0x...">
+                </div>
+                <div class="btn-group">
+                    <button id="grantAccessBtn" class="btn btn-primary">Grant Access</button>
+                    <button id="revokeAccessBtn" class="btn btn-danger">Revoke Access</button>
+                </div>
+            </div>
+
+            <!-- Share Keys -->
+            <div class="card">
+                <h3>Share Record Key with Doctor</h3>
+                <div class="form-group">
+                    <label for="shareDoctorAddress">Doctor Address:</label>
+                    <input type="text" id="shareDoctorAddress" placeholder="0x...">
+                </div>
+                <div class="form-group">
+                    <label for="shareRecordId">Record ID:</label>
+                    <input type="number" id="shareRecordId" placeholder="1">
+                </div>
+                <div class="form-group">
+                    <label for="aesKey">AES Key (hex):</label>
+                    <input type="text" id="aesKey" placeholder="0x...">
+                    <small>Note: In production, this should be encrypted with doctor's public key</small>
+                </div>
+                <button id="shareKeyBtn" class="btn btn-primary">Share Key</button>
+            </div>
+
+            <!-- My Records -->
+            <div class="card">
+                <h3>My Records</h3>
+                <button id="loadMyRecordsBtn" class="btn btn-secondary">Load My Records</button>
+                <div id="myRecordsList" class="records-list"></div>
+            </div>
+        </section>
+
+        <!-- Doctor Dashboard -->
+        <section id="doctorDashboard" class="section hidden">
+            <h2>Doctor Dashboard</h2>
+
+            <!-- Add Record for Patient -->
+            <div class="card">
+                <h3>Add Record for Patient</h3>
+                <p class="info-text" style="color: #6b7280; font-size: 14px; margin-bottom: 15px;">
+                    <strong>Note:</strong> Upload encrypted PDF to IPFS first, then provide the CID and encrypted AES key below.
+                    The AES key must be encrypted with the patient's public key.
+                </p>
+                <div class="form-group">
+                    <label for="patientAddressForRecord">Patient Address:</label>
+                    <input type="text" id="patientAddressForRecord" placeholder="0x...">
+                </div>
+                <div class="form-group">
+                    <label for="doctorIpfsHash">IPFS Hash (CID) of Encrypted PDF:</label>
+                    <input type="text" id="doctorIpfsHash" placeholder="QmXXXXXXXXXXXXXXXXXXXXXX">
+                </div>
+                <div class="form-group">
+                    <label for="doctorMetadata">Metadata:</label>
+                    <input type="text" id="doctorMetadata" placeholder="Blood Test - 2024-01-15">
+                </div>
+                <div class="form-group">
+                    <label for="doctorEncryptedKey">Encrypted AES Key (hex):</label>
+                    <input type="text" id="doctorEncryptedKey" placeholder="0x...">
+                    <small>AES key encrypted with patient's public key</small>
+                </div>
+                <button id="addRecordForPatientBtn" class="btn btn-success">Add Record</button>
+            </div>
+
+            <!-- View Patient Records -->
+            <div class="card">
+                <h3>View Patient Records</h3>
+                <div class="form-group">
+                    <label for="patientAddressView">Patient Address:</label>
+                    <input type="text" id="patientAddressView" placeholder="0x...">
+                </div>
+                <button id="loadPatientRecordsBtn" class="btn btn-secondary">Load Records</button>
+                <div id="patientRecordsList" class="records-list"></div>
+            </div>
+
+            <!-- Get Re-encrypted Key -->
+            <div class="card">
+                <h3>Get Record Key</h3>
+                <div class="form-group">
+                    <label for="keyPatientAddress">Patient Address:</label>
+                    <input type="text" id="keyPatientAddress" placeholder="0x...">
+                </div>
+                <div class="form-group">
+                    <label for="keyRecordId">Record ID:</label>
+                    <input type="number" id="keyRecordId" placeholder="1">
+                </div>
+                <button id="getKeyBtn" class="btn btn-primary">Get Key</button>
+                <div id="keyDisplay" class="key-display hidden"></div>
+            </div>
+        </section>
+
+        <!-- Utility Section -->
+        <section id="utilitySection" class="section hidden">
+            <h2>Utilities</h2>
+            <div class="card">
+                <h3>Check Access</h3>
+                <div class="form-group">
+                    <label for="checkPatientAddress">Patient Address:</label>
+                    <input type="text" id="checkPatientAddress" placeholder="0x...">
+                </div>
+                <div class="form-group">
+                    <label for="checkDoctorAddress">Doctor Address:</label>
+                    <input type="text" id="checkDoctorAddress" placeholder="0x...">
+                </div>
+                <button id="checkAccessBtn" class="btn btn-secondary">Check Access</button>
+                <div id="accessResult" class="result-display hidden"></div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Web3 Library -->
+    <script src="https://cdn.jsdelivr.net/npm/web3@1.10.0/dist/web3.min.js"></script>
+
+    <!-- Crypto Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jsencrypt/3.3.2/jsencrypt.min.js"></script>
+
+    <!-- Application Scripts -->
+    <script src="crypto-utils.js"></script>
+    <script src="ipfs-helper.js"></script>
+    <script src="pdf-viewer.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
