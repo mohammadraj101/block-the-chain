@@ -228,15 +228,52 @@ const CryptoUtils = {
      * @returns {string} PEM format public key
      */
     bytesToPublicKey: function(bytes) {
-        // Convert to Uint8Array if needed
-        const uint8Array = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+        // Validate input
+        if (!bytes || bytes.length === 0) {
+            throw new Error('Public key is empty - user may not be registered as doctor');
+        }
+
+        // Handle hex string from blockchain (0x...)
+        let uint8Array;
+        try {
+            if (typeof bytes === 'string' && bytes.startsWith('0x')) {
+                // Convert hex string to bytes
+                console.log('Converting hex string to bytes for public key');
+                uint8Array = this.hexToBytes(bytes);
+            } else if (bytes instanceof Uint8Array) {
+                uint8Array = bytes;
+            } else if (typeof bytes === 'string') {
+                // Already base64? Try to use as-is
+                throw new Error('Unexpected string format for public key');
+            } else {
+                // Try to convert array-like to Uint8Array
+                uint8Array = new Uint8Array(bytes);
+            }
+        } catch (error) {
+            throw new Error('Invalid public key bytes: ' + error.message);
+        }
+
+        if (uint8Array.length === 0) {
+            throw new Error('Public key bytes are empty - user may not be registered as doctor');
+        }
+
+        console.log('Public key bytes length:', uint8Array.length);
 
         // Encode to base64
         const b64 = this.bytesToBase64(uint8Array);
 
+        if (!b64 || b64.length === 0) {
+            throw new Error('Failed to encode public key to base64');
+        }
+
         // Add PEM headers
+        const lines = b64.match(/.{1,64}/g);
+        if (!lines) {
+            throw new Error('Failed to format public key PEM');
+        }
+
         return '-----BEGIN PUBLIC KEY-----\n' +
-               b64.match(/.{1,64}/g).join('\n') +
+               lines.join('\n') +
                '\n-----END PUBLIC KEY-----';
     },
 

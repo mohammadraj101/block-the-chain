@@ -9,156 +9,23 @@ let currentAccount;
 let userRole = null; // 'patient' or 'doctor'
 
 // Contract configuration
-const CONTRACT_ADDRESS = '0x893755C89befB1136cD275Fa9707737de3C49212'; // PatientRecordSystem deployed address (with encryption + key update functions)
-const CONTRACT_ABI = [
-    {
-        "inputs": [{"internalType": "string","name": "_ipfsHash","type": "string"},{"internalType": "string","name": "_metadata","type": "string"},{"internalType": "bytes","name": "_encryptedAESKey","type": "bytes"}],
-        "name": "addRecord",
-        "outputs": [{"internalType": "uint256","name": "","type": "uint256"}],
-        "stateMutability": "nonpayable",
-        "type": "function"
-    },
-    {
-        "inputs": [{"internalType": "address","name": "_patient","type": "address"},{"internalType": "string","name": "_ipfsHash","type": "string"},{"internalType": "string","name": "_metadata","type": "string"},{"internalType": "bytes","name": "_encryptedAESKey","type": "bytes"}],
-        "name": "addRecordForPatient",
-        "outputs": [{"internalType": "uint256","name": "","type": "uint256"}],
-        "stateMutability": "nonpayable",
-        "type": "function"
-    },
-    {
-        "inputs": [{"internalType": "address","name": "p","type": "address"}],
-        "name": "getPatientPublicKey",
-        "outputs": [{"internalType": "bytes","name": "","type": "bytes"}],
-        "stateMutability": "view",
-        "type": "function"
-    },
-    {
-        "inputs": [{"internalType": "address","name": "d","type": "address"}],
-        "name": "getDoctorPublicKey",
-        "outputs": [{"internalType": "bytes","name": "","type": "bytes"}],
-        "stateMutability": "view",
-        "type": "function"
-    },
-    {
-        "inputs": [{"internalType": "uint256","name": "recordId","type": "uint256"}],
-        "name": "getRecordEncryptedKey",
-        "outputs": [{"internalType": "bytes","name": "","type": "bytes"}],
-        "stateMutability": "view",
-        "type": "function"
-    },
-    {
-        "inputs": [{"internalType": "address","name": "patientAddr","type": "address"},{"internalType": "address","name": "doctorAddr","type": "address"}],
-        "name": "checkAccess",
-        "outputs": [{"internalType": "bool","name": "","type": "bool"}],
-        "stateMutability": "view",
-        "type": "function"
-    },
-    {
-        "inputs": [{"internalType": "uint256","name": "_recordId","type": "uint256"}],
-        "name": "deleteRecord",
-        "outputs": [],
-        "stateMutability": "nonpayable",
-        "type": "function"
-    },
-    {
-        "inputs": [],
-        "name": "getMyRecords",
-        "outputs": [{"components": [{"internalType": "uint256","name": "id","type": "uint256"},{"internalType": "string","name": "ipfsHash","type": "string"},{"internalType": "string","name": "metadata","type": "string"},{"internalType": "address","name": "addedBy","type": "address"},{"internalType": "uint256","name": "timestamp","type": "uint256"},{"internalType": "bool","name": "isDeleted","type": "bool"},{"internalType": "bytes","name": "encryptedAESKey","type": "bytes"}],"internalType": "struct PatientRecordSystem.Record[]","name": "","type": "tuple[]"}],
-        "stateMutability": "view",
-        "type": "function"
-    },
-    {
-        "inputs": [{"internalType": "address","name": "p","type": "address"}],
-        "name": "getPatientRecords",
-        "outputs": [{"components": [{"internalType": "uint256","name": "id","type": "uint256"},{"internalType": "string","name": "ipfsHash","type": "string"},{"internalType": "string","name": "metadata","type": "string"},{"internalType": "address","name": "addedBy","type": "address"},{"internalType": "uint256","name": "timestamp","type": "uint256"},{"internalType": "bool","name": "isDeleted","type": "bool"},{"internalType": "bytes","name": "encryptedAESKey","type": "bytes"}],"internalType": "struct PatientRecordSystem.Record[]","name": "","type": "tuple[]"}],
-        "stateMutability": "view",
-        "type": "function"
-    },
-    {
-        "inputs": [{"internalType": "address","name": "patientAddr","type": "address"},{"internalType": "uint256","name": "recordId","type": "uint256"}],
-        "name": "getReEncryptedKey",
-        "outputs": [{"internalType": "bytes","name": "","type": "bytes"}],
-        "stateMutability": "view",
-        "type": "function"
-    },
-    {
-        "inputs": [{"internalType": "address","name": "_doctor","type": "address"}],
-        "name": "grantAccess",
-        "outputs": [],
-        "stateMutability": "nonpayable",
-        "type": "function"
-    },
-    {
-        "inputs": [{"internalType": "address","name": "patientAddr","type": "address"},{"internalType": "address","name": "doctorAddr","type": "address"}],
-        "name": "checkAccess",
-        "outputs": [{"internalType": "bool","name": "","type": "bool"}],
-        "stateMutability": "view",
-        "type": "function"
-    },
-    {
-        "inputs": [{"internalType": "address","name": "addr","type": "address"}],
-        "name": "isDoctor",
-        "outputs": [{"internalType": "bool","name": "","type": "bool"}],
-        "stateMutability": "view",
-        "type": "function"
-    },
-    {
-        "inputs": [{"internalType": "address","name": "addr","type": "address"}],
-        "name": "isPatient",
-        "outputs": [{"internalType": "bool","name": "","type": "bool"}],
-        "stateMutability": "view",
-        "type": "function"
-    },
-    {
-        "inputs": [{"internalType": "bytes","name": "_publicKey","type": "bytes"},{"internalType": "string","name": "_name","type": "string"}],
-        "name": "registerDoctor",
-        "outputs": [],
-        "stateMutability": "nonpayable",
-        "type": "function"
-    },
-    {
-        "inputs": [{"internalType": "bytes","name": "_newPublicKey","type": "bytes"}],
-        "name": "updatePatientPublicKey",
-        "outputs": [],
-        "stateMutability": "nonpayable",
-        "type": "function"
-    },
-    {
-        "inputs": [{"internalType": "bytes","name": "_newPublicKey","type": "bytes"}],
-        "name": "updateDoctorPublicKey",
-        "outputs": [],
-        "stateMutability": "nonpayable",
-        "type": "function"
-    },
-    {
-        "inputs": [{"internalType": "bytes","name": "_publicKey","type": "bytes"}],
-        "name": "registerPatient",
-        "outputs": [],
-        "stateMutability": "nonpayable",
-        "type": "function"
-    },
-    {
-        "inputs": [{"internalType": "address","name": "_doctor","type": "address"}],
-        "name": "revokeAccess",
-        "outputs": [],
-        "stateMutability": "nonpayable",
-        "type": "function"
-    },
-    {
-        "inputs": [{"internalType": "address","name": "_doctor","type": "address"},{"internalType": "uint256[]","name": "_recordIds","type": "uint256[]"},{"internalType": "bytes[]","name": "_keys","type": "bytes[]"}],
-        "name": "shareAllKeysWithDoctor",
-        "outputs": [],
-        "stateMutability": "nonpayable",
-        "type": "function"
-    },
-    {
-        "inputs": [{"internalType": "address","name": "_doctor","type": "address"},{"internalType": "uint256","name": "_recordId","type": "uint256"},{"internalType": "bytes","name": "_reEncryptedKey","type": "bytes"}],
-        "name": "shareKeyWithDoctor",
-        "outputs": [],
-        "stateMutability": "nonpayable",
-        "type": "function"
+const CONTRACT_ADDRESS = '0x95640Fc5c586FA7C15Fb90f9bFb92cb4F127af69';
+let CONTRACT_ABI = null;
+
+// Load ABI from compiled contract artifact
+async function loadContractABI() {
+    try {
+        const response = await fetch('./contract-abi.json');
+        const artifact = await response.json();
+        CONTRACT_ABI = artifact.abi;
+        console.log('✓ Contract ABI loaded from artifact');
+        return true;
+    } catch (error) {
+        console.error('✗ Failed to load contract ABI:', error);
+        showError('Failed to load contract ABI. Please refresh the page.');
+        return false;
     }
-];
+}
 
 // Initialize Web3 and connect wallet
 async function connectWallet() {
@@ -221,7 +88,6 @@ async function checkUserRole() {
                 document.getElementById('registrationSection').classList.remove('hidden');
             } else {
                 document.getElementById('patientDashboard').classList.remove('hidden');
-                document.getElementById('utilitySection').classList.remove('hidden');
             }
         } else if (isDoctor) {
             userRole = 'doctor';
@@ -235,7 +101,6 @@ async function checkUserRole() {
                 document.getElementById('registrationSection').classList.remove('hidden');
             } else {
                 document.getElementById('doctorDashboard').classList.remove('hidden');
-                document.getElementById('utilitySection').classList.remove('hidden');
             }
         } else {
             // Not registered on blockchain
@@ -317,13 +182,13 @@ async function register() {
             if (isAlreadyRegistered && isPatient) {
                 // Update existing patient public key
                 console.log('✓ Updating patient public key...');
-                const tx = await contract.methods.updatePatientPublicKey(publicKeyBytes).send({ from: currentAccount });
+                const tx = await contract.methods.updatePatientPublicKey(publicKeyBytes).send({ from: currentAccount, gas: 10000000 });
                 console.log('✓ Patient public key updated! Tx:', tx.transactionHash);
                 showSuccess('New encryption keys generated and registered successfully!');
             } else {
                 // New registration
                 console.log('✓ Submitting patient registration transaction...');
-                const tx = await contract.methods.registerPatient(publicKeyBytes).send({ from: currentAccount });
+                const tx = await contract.methods.registerPatient(publicKeyBytes).send({ from: currentAccount, gas: 10000000 });
                 console.log('✓ Patient registered! Tx:', tx.transactionHash);
                 showSuccess('Registered as Patient successfully!');
             }
@@ -344,13 +209,13 @@ async function register() {
             if (isAlreadyRegistered && isDoctor) {
                 // Update existing doctor public key
                 console.log('✓ Updating doctor public key...');
-                const tx = await contract.methods.updateDoctorPublicKey(publicKeyBytes).send({ from: currentAccount });
+                const tx = await contract.methods.updateDoctorPublicKey(publicKeyBytes).send({ from: currentAccount, gas: 10000000 });
                 console.log('✓ Doctor public key updated! Tx:', tx.transactionHash);
                 showSuccess('New encryption keys generated and registered successfully!');
             } else {
                 // New registration
                 console.log('✓ Submitting doctor registration transaction...');
-                const tx = await contract.methods.registerDoctor(publicKeyBytes, doctorName).send({ from: currentAccount });
+                const tx = await contract.methods.registerDoctor(publicKeyBytes, doctorName).send({ from: currentAccount, gas: 10000000 });
                 console.log('✓ Doctor registered! Tx:', tx.transactionHash);
                 showSuccess('Registered as Doctor successfully!');
             }
@@ -470,7 +335,7 @@ async function uploadAndAddRecord() {
         // Step 7: Store on blockchain
         uploadStatus.textContent = 'Adding to blockchain...';
         const tx = await contract.methods.addRecord(ipfsHash, metadata, encryptedAESKeyBytes)
-            .send({ from: currentAccount });
+            .send({ from: currentAccount, gas: 10000000 });
 
         progressBar.style.width = '100%';
         showSuccess('Record encrypted, uploaded, and added successfully!');
@@ -514,7 +379,7 @@ async function addRecord() {
         // Convert hex to bytes
         const encryptedKeyBytes = CryptoUtils.hexToBytes(encryptedKeyHex);
 
-        const tx = await contract.methods.addRecord(ipfsHash, metadata, encryptedKeyBytes).send({ from: currentAccount });
+        const tx = await contract.methods.addRecord(ipfsHash, metadata, encryptedKeyBytes).send({ from: currentAccount, gas: 10000000 });
         showSuccess('Record added successfully! Transaction: ' + tx.transactionHash);
 
         document.getElementById('ipfsHash').value = '';
@@ -553,7 +418,7 @@ async function grantAccess() {
 
         // Step 1: Grant access permission
         console.log('Granting access to doctor:', doctorAddress);
-        await contract.methods.grantAccess(doctorAddress).send({ from: currentAccount });
+        await contract.methods.grantAccess(doctorAddress).send({ from: currentAccount, gas: 10000000 });
         showSuccess('Access granted! Now sharing encryption keys...');
 
         // Step 2: Get patient's private key
@@ -565,8 +430,19 @@ async function grantAccess() {
         // Step 3: Get doctor's public key from blockchain
         console.log('Fetching doctor public key from blockchain...');
         const doctorPublicKeyBytes = await contract.methods.getDoctorPublicKey(doctorAddress).call();
-        const doctorPublicKey = CryptoUtils.bytesToPublicKey(doctorPublicKeyBytes);
-        console.log('Doctor public key retrieved');
+        console.log('Doctor public key bytes length:', doctorPublicKeyBytes.length, 'bytes');
+
+        if (!doctorPublicKeyBytes || doctorPublicKeyBytes.length === 0) {
+            throw new Error('Doctor has no public key registered. Make sure the doctor is registered first.');
+        }
+
+        let doctorPublicKey;
+        try {
+            doctorPublicKey = CryptoUtils.bytesToPublicKey(doctorPublicKeyBytes);
+        } catch (error) {
+            throw new Error('Failed to process doctor public key: ' + error.message);
+        }
+        console.log('Doctor public key retrieved successfully');
 
         // Step 4: Get all patient's records
         console.log('Fetching patient records...');
@@ -584,35 +460,52 @@ async function grantAccess() {
         const recordIds = [];
         const reEncryptedKeys = [];
 
+        console.log('Starting key re-encryption for', records.length, 'records...');
+
         for (let i = 0; i < records.length; i++) {
             const record = records[i];
             try {
-                console.log(`Processing record #${record.id}...`);
+                console.log(`\n📋 Processing record #${record.id}...`);
+                console.log('  - Record IPFS hash:', record.ipfsHash);
+                console.log('  - Record metadata:', record.metadata);
 
                 // Get patient's encrypted AES key
                 const patientEncryptedKeyBytes = record.encryptedAESKey;
+                console.log('  - Patient encrypted key type:', typeof patientEncryptedKeyBytes);
+                console.log('  - Patient encrypted key length:', patientEncryptedKeyBytes?.length || 'undefined');
+
                 if (!patientEncryptedKeyBytes || patientEncryptedKeyBytes.length === 0) {
-                    console.log(`Record #${record.id} has no encryption key, skipping`);
+                    console.log(`⚠️  Record #${record.id} has no encryption key, skipping`);
                     continue;
                 }
 
                 // Decrypt AES key with patient's private key
+                console.log('  - Decrypting patient key with patient private key...');
                 const patientEncryptedKey = CryptoUtils.bytesToEncryptedKey(patientEncryptedKeyBytes);
                 const aesKey = CryptoUtils.decryptAESKeyWithRSA(patientEncryptedKey, keyPair.privateKey);
+                console.log('  - AES key decrypted successfully');
 
                 // Re-encrypt with doctor's public key
+                console.log('  - Re-encrypting AES key with doctor public key...');
                 const doctorEncryptedKey = CryptoUtils.encryptAESKeyWithRSA(aesKey, doctorPublicKey);
                 const doctorEncryptedKeyBytes = CryptoUtils.encryptedKeyToBytes(doctorEncryptedKey);
+                console.log('  - Doctor encrypted key length:', doctorEncryptedKeyBytes.length, 'bytes');
+                console.log('  - Doctor encrypted key (hex):', CryptoUtils.bytesToHex(doctorEncryptedKeyBytes).substring(0, 50) + '...');
 
                 recordIds.push(record.id);
                 reEncryptedKeys.push(doctorEncryptedKeyBytes);
 
-                console.log(`Record #${record.id} key re-encrypted for doctor`);
+                console.log(`✅ Record #${record.id} key re-encrypted successfully`);
             } catch (error) {
-                console.error(`Failed to process record #${record.id}:`, error);
+                console.error(`❌ Failed to process record #${record.id}:`, error);
                 // Continue with other records
             }
         }
+
+        console.log('\n📊 Key re-encryption summary:');
+        console.log('  - Records processed:', recordIds.length);
+        console.log('  - Record IDs:', recordIds);
+        console.log('  - Keys to share:', reEncryptedKeys.length);
 
         if (recordIds.length === 0) {
             showSuccess('Access granted successfully! (No keys to share)');
@@ -622,12 +515,28 @@ async function grantAccess() {
         }
 
         // Step 6: Share all keys in batch
-        console.log('Sharing', recordIds.length, 'keys with doctor...');
-        await contract.methods.shareAllKeysWithDoctor(doctorAddress, recordIds, reEncryptedKeys)
-            .send({ from: currentAccount });
+        // Convert Uint8Array keys to hex format for contract transmission
+        const reEncryptedKeysHex = reEncryptedKeys.map((key, idx) => {
+            const hex = CryptoUtils.bytesToHex(key);
+            console.log(`  - Key ${idx} (record ${recordIds[idx]}): ${hex.substring(0, 50)}... (${key.length} bytes)`);
+            return hex;
+        });
+
+        console.log('\n🔗 Submitting shareAllKeysWithDoctor transaction...');
+        console.log('  - Doctor address:', doctorAddress);
+        console.log('  - Record IDs:', recordIds);
+        console.log('  - Number of keys:', reEncryptedKeysHex.length);
+
+        const tx = await contract.methods.shareAllKeysWithDoctor(doctorAddress, recordIds, reEncryptedKeysHex)
+            .send({ from: currentAccount, gas: 10000000 });
+
+        console.log('✅ Transaction confirmed!');
+        console.log('  - TX hash:', tx.transactionHash);
+        console.log('  - Block number:', tx.blockNumber);
+        console.log('  - Gas used:', tx.gasUsed);
 
         showSuccess(`Access granted and ${recordIds.length} encryption keys shared successfully!`);
-        console.log('All keys shared with doctor');
+        console.log('✅ All keys shared with doctor');
 
     } catch (error) {
         console.error('Grant access error:', error);
@@ -647,7 +556,7 @@ async function revokeAccess() {
     }
 
     try {
-        await contract.methods.revokeAccess(doctorAddress).send({ from: currentAccount });
+        await contract.methods.revokeAccess(doctorAddress).send({ from: currentAccount, gas: 10000000 });
         showSuccess('Access revoked from doctor successfully!');
     } catch (error) {
         showError('Failed to revoke access: ' + error.message);
@@ -666,39 +575,121 @@ async function loadMyRecords() {
 }
 
 // Doctor Functions
-async function addRecordForPatient() {
-    const patientAddress = document.getElementById('patientAddressForRecord').value;
-    const ipfsHash = document.getElementById('doctorIpfsHash').value;
-    const metadata = document.getElementById('doctorMetadata').value;
-    const encryptedAESKeyInput = document.getElementById('doctorEncryptedKey');
+async function doctorUploadRecord() {
+    const patientAddress = document.getElementById('doctorPatientAddress').value;
+    const fileInput = document.getElementById('doctorRecordFile');
+    const metadata = document.getElementById('doctorRecordMetadata').value;
+    const uploadBtn = document.getElementById('doctorUploadRecordBtn');
 
-    if (!web3.utils.isAddress(patientAddress) || !ipfsHash || !metadata) {
-        showError('Please fill in all fields');
+    // Validate inputs
+    if (!web3.utils.isAddress(patientAddress)) {
+        showError('Invalid patient address');
         return;
     }
 
+    if (!fileInput.files || fileInput.files.length === 0) {
+        showError('Please select a PDF file');
+        return;
+    }
+
+    if (!metadata) {
+        showError('Please enter a description');
+        return;
+    }
+
+    const file = fileInput.files[0];
+
     try {
-        let encryptedAESKeyBytes;
+        uploadBtn.disabled = true;
+        uploadBtn.textContent = 'Processing...';
 
-        // Check if doctor provided encrypted key manually
-        if (encryptedAESKeyInput && encryptedAESKeyInput.value) {
-            encryptedAESKeyBytes = CryptoUtils.hexToBytes(encryptedAESKeyInput.value);
-            console.log('Using manually provided encrypted AES key');
-        } else {
-            showError('Please provide the encrypted AES key (encrypted with patient\'s public key)');
-            return;
+        // Step 1: Verify doctor has access to this patient
+        console.log('✓ Checking access to patient:', patientAddress);
+        const hasAccess = await contract.methods.checkAccess(patientAddress, currentAccount).call();
+        if (!hasAccess) {
+            throw new Error('You do not have access to this patient. Ask them to grant you access first.');
         }
+        console.log('✓ Access verified');
 
-        await contract.methods.addRecordForPatient(patientAddress, ipfsHash, metadata, encryptedAESKeyBytes)
-            .send({ from: currentAccount });
+        // Show progress bar
+        const progressDiv = document.getElementById('doctorUploadProgress');
+        const progressBar = document.getElementById('doctorProgressBarFill');
+        const uploadStatus = document.getElementById('doctorUploadStatus');
+        progressDiv.classList.remove('hidden');
 
-        showSuccess('Record added for patient successfully!');
+        // Step 2: Get patient's public key for encrypting the AES key
+        uploadStatus.textContent = 'Fetching patient public key...';
+        progressBar.style.width = '10%';
+        const patientPublicKeyBytes = await contract.methods.getPatientPublicKey(patientAddress).call();
+        if (!patientPublicKeyBytes || patientPublicKeyBytes.length === 0) {
+            throw new Error('Patient has no public key registered');
+        }
+        const patientPublicKey = CryptoUtils.bytesToPublicKey(patientPublicKeyBytes);
+        console.log('✓ Patient public key retrieved');
 
-        document.getElementById('doctorIpfsHash').value = '';
-        document.getElementById('doctorMetadata').value = '';
-        if (encryptedAESKeyInput) encryptedAESKeyInput.value = '';
+        // Step 3: Generate AES key
+        uploadStatus.textContent = 'Generating encryption key...';
+        progressBar.style.width = '15%';
+        const aesKey = CryptoUtils.generateAESKey();
+        console.log('✓ AES key generated');
+
+        // Step 4: Encrypt PDF with AES
+        uploadStatus.textContent = 'Encrypting PDF...';
+        progressBar.style.width = '25%';
+        const { encryptedData, iv } = await CryptoUtils.encryptPDF(file, aesKey);
+        console.log('✓ PDF encrypted');
+
+        // Step 5: Create encrypted blob for IPFS
+        uploadStatus.textContent = 'Preparing for IPFS...';
+        progressBar.style.width = '35%';
+        const encryptedBlob = CryptoUtils.createEncryptedBlob(encryptedData, iv);
+        console.log('✓ Encrypted blob created, size:', encryptedBlob.size, 'bytes');
+
+        // Step 6: Upload encrypted PDF to IPFS via Pinata
+        uploadStatus.textContent = 'Uploading to IPFS via Pinata...';
+        const ipfsHash = await IPFSHelper.uploadFile(encryptedBlob, (progress) => {
+            const adjustedProgress = 35 + (progress * 0.3); // 35% to 65%
+            progressBar.style.width = adjustedProgress + '%';
+            uploadStatus.textContent = `Uploading to IPFS... ${Math.round(progress)}%`;
+        }, 'pinata', true);
+
+        console.log('✓ Encrypted PDF uploaded to IPFS:', ipfsHash);
+        progressBar.style.width = '65%';
+
+        // Step 7: Encrypt AES key with patient's public key (for patient to decrypt)
+        uploadStatus.textContent = 'Encrypting AES key for patient...';
+        progressBar.style.width = '75%';
+        const encryptedAESKey = CryptoUtils.encryptAESKeyWithRSA(aesKey, patientPublicKey);
+        const encryptedAESKeyBytes = CryptoUtils.encryptedKeyToBytes(encryptedAESKey);
+        console.log('✓ AES key encrypted with patient public key, size:', encryptedAESKeyBytes.length, 'bytes');
+
+        // Step 8: Store on blockchain
+        uploadStatus.textContent = 'Adding to blockchain...';
+        progressBar.style.width = '85%';
+        const tx = await contract.methods.addRecordForPatient(patientAddress, ipfsHash, metadata, encryptedAESKeyBytes)
+            .send({ from: currentAccount, gas: 10000000 });
+
+        progressBar.style.width = '100%';
+        showSuccess('Record encrypted, uploaded, and added successfully!');
+        console.log('✓ Transaction:', tx.transactionHash);
+        console.log('✓ IPFS:', ipfsHash, '(encrypted)');
+
+        // Clear inputs
+        fileInput.value = '';
+        document.getElementById('doctorRecordMetadata').value = '';
+        document.getElementById('doctorPatientAddress').value = '';
+
+        setTimeout(() => {
+            progressDiv.classList.add('hidden');
+            progressBar.style.width = '0%';
+        }, 2000);
+
     } catch (error) {
-        showError('Failed to add record: ' + error.message);
+        console.error('Upload error:', error);
+        showError('Failed to upload: ' + error.message);
+    } finally {
+        uploadBtn.disabled = false;
+        uploadBtn.textContent = 'Upload & Add Record';
     }
 }
 
@@ -719,51 +710,6 @@ async function loadPatientRecords() {
     }
 }
 
-async function getReEncryptedKey() {
-    const patientAddress = document.getElementById('keyPatientAddress').value;
-    const recordId = document.getElementById('keyRecordId').value;
-
-    if (!web3.utils.isAddress(patientAddress) || !recordId) {
-        showError('Please fill in all fields');
-        return;
-    }
-
-    try {
-        const keyBytes = await contract.methods.getReEncryptedKey(patientAddress, recordId).call({ from: currentAccount });
-
-        const keyDisplay = document.getElementById('keyDisplay');
-        keyDisplay.classList.remove('hidden');
-
-        if (keyBytes && keyBytes !== '0x') {
-            keyDisplay.innerHTML = `<strong>Encrypted Key:</strong><br>${keyBytes}<br><br><small>Decrypt this with your private key to access the record</small>`;
-        } else {
-            keyDisplay.innerHTML = '<strong>No key available</strong><br><small>The patient has not shared the key for this record yet</small>';
-        }
-    } catch (error) {
-        showError('Failed to get key: ' + error.message);
-    }
-}
-
-// Utility Functions
-async function checkAccess() {
-    const patientAddress = document.getElementById('checkPatientAddress').value;
-    const doctorAddress = document.getElementById('checkDoctorAddress').value;
-
-    if (!web3.utils.isAddress(patientAddress) || !web3.utils.isAddress(doctorAddress)) {
-        showError('Invalid addresses');
-        return;
-    }
-
-    try {
-        const hasAccess = await contract.methods.checkAccess(patientAddress, doctorAddress).call();
-
-        const resultDisplay = document.getElementById('accessResult');
-        resultDisplay.classList.remove('hidden');
-        resultDisplay.innerHTML = `<strong>Access Status:</strong> ${hasAccess ? '✅ Granted' : '❌ Not Granted'}`;
-    } catch (error) {
-        showError('Failed to check access: ' + error.message);
-    }
-}
 
 async function deleteRecord(recordId) {
     if (!confirm('Are you sure you want to delete this record?')) {
@@ -771,7 +717,7 @@ async function deleteRecord(recordId) {
     }
 
     try {
-        await contract.methods.deleteRecord(recordId).send({ from: currentAccount });
+        await contract.methods.deleteRecord(recordId).send({ from: currentAccount, gas: 10000000 });
         showSuccess('Record deleted successfully!');
         loadMyRecords();
     } catch (error) {
@@ -859,6 +805,13 @@ function showSuccess(message) {
 
 // Event Listeners
 document.addEventListener('DOMContentLoaded', async () => {
+    // Load contract ABI first (required for all operations)
+    const abiLoaded = await loadContractABI();
+    if (!abiLoaded) {
+        console.error('Cannot proceed without ABI');
+        return;
+    }
+
     // Auto-connect if previously connected
     if (typeof window.ethereum !== 'undefined') {
         try {
@@ -897,10 +850,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('loadMyRecordsBtn')?.addEventListener('click', loadMyRecords);
 
     // Doctor actions
-    document.getElementById('addRecordForPatientBtn')?.addEventListener('click', addRecordForPatient);
+    document.getElementById('doctorUploadRecordBtn')?.addEventListener('click', doctorUploadRecord);
     document.getElementById('loadPatientRecordsBtn')?.addEventListener('click', loadPatientRecords);
-    document.getElementById('getKeyBtn')?.addEventListener('click', getReEncryptedKey);
-
-    // Utilities
-    document.getElementById('checkAccessBtn')?.addEventListener('click', checkAccess);
 });

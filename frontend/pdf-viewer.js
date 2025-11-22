@@ -19,25 +19,57 @@ const PDFViewer = {
 
             if (userType === 'patient') {
                 // Patient fetches their own encrypted key
+                console.log('🔑 Patient retrieving encrypted key for record:', record.id);
                 encryptedAESKeyBytes = await contract.methods.getRecordEncryptedKey(record.id)
                     .call({ from: currentAccount });
+                console.log('  - Key retrieved (patient)');
             } else if (userType === 'doctor') {
                 // Doctor fetches re-encrypted key
                 if (!patientAddress) {
                     throw new Error('Patient address required for doctor view');
                 }
+                console.log('🔑 Doctor retrieving re-encrypted key');
+                console.log('  - Patient address:', patientAddress);
+                console.log('  - Record ID:', record.id);
+                console.log('  - Doctor address (from):', currentAccount);
+
                 encryptedAESKeyBytes = await contract.methods.getReEncryptedKey(patientAddress, record.id)
                     .call({ from: currentAccount });
+
+                console.log('  - Key retrieved from blockchain');
+                console.log('  - Key value:', encryptedAESKeyBytes);
             } else {
                 throw new Error('Invalid user type');
             }
 
             // Check if key exists
-            if (!encryptedAESKeyBytes || encryptedAESKeyBytes === '0x' || encryptedAESKeyBytes.length <= 2) {
-                throw new Error('No encryption key found for this record. The key may not have been shared yet.');
+            console.log('\n📊 Key validation:');
+            console.log('  - Raw value:', encryptedAESKeyBytes);
+            console.log('  - Type:', typeof encryptedAESKeyBytes);
+            console.log('  - Length:', encryptedAESKeyBytes?.length || 'undefined');
+
+            if (typeof encryptedAESKeyBytes === 'string') {
+                console.log('  - String starts with 0x?', encryptedAESKeyBytes.startsWith('0x'));
+                console.log('  - String length (minus 0x):', encryptedAESKeyBytes.length - 2);
             }
 
-            console.log('Encrypted AES key retrieved:', encryptedAESKeyBytes);
+            if (!encryptedAESKeyBytes ||
+                encryptedAESKeyBytes === '0x' ||
+                (typeof encryptedAESKeyBytes === 'string' && encryptedAESKeyBytes.length <= 2) ||
+                (typeof encryptedAESKeyBytes === 'object' && encryptedAESKeyBytes.length === 0)) {
+                if (userType === 'doctor') {
+                    throw new Error('No encryption key found for this record. The patient may not have shared this record with you yet. Debug info: ' + JSON.stringify({
+                        patientAddress: patientAddress,
+                        recordId: record.id,
+                        doctorAddress: currentAccount,
+                        keyValue: encryptedAESKeyBytes
+                    }));
+                } else {
+                    throw new Error('No encryption key found for this record. The key may not have been shared yet.');
+                }
+            }
+
+            console.log('✅ Encrypted AES key retrieved successfully');
 
             // Step 2: Get user's private key from storage
             const keyPair = CryptoUtils.getKeyPair(currentAccount);
@@ -52,12 +84,33 @@ const PDFViewer = {
             console.log('AES key decrypted successfully');
 
             // Step 4: Fetch encrypted PDF from IPFS
-            const ipfsUrl = IPFSHelper.getIPFSUrl(record.ipfsHash);
-            console.log('Fetching encrypted PDF from IPFS:', ipfsUrl);
+            // Try multiple gateways with fallback
+            const gateways = ['cloudflare', 'dweb', 'pinata', 'ipfs.io'];
+            let response = null;
+            let lastError = null;
 
-            const response = await fetch(ipfsUrl);
-            if (!response.ok) {
-                throw new Error(`Failed to fetch PDF from IPFS (Status: ${response.status}). The file may not be available on the IPFS network yet (can take a few minutes to propagate).`);
+            for (const gateway of gateways) {
+                try {
+                    const ipfsUrl = IPFSHelper.getIPFSUrl(record.ipfsHash, gateway);
+                    console.log(`Fetching from ${gateway} gateway:`, ipfsUrl);
+
+                    response = await fetch(ipfsUrl, { timeout: 15000 });
+                    if (response.ok) {
+                        console.log(`✓ Successfully fetched from ${gateway} gateway`);
+                        break;
+                    } else {
+                        lastError = `Status ${response.status}`;
+                        console.warn(`✗ ${gateway} gateway failed: ${response.status}`);
+                    }
+                } catch (error) {
+                    lastError = error.message;
+                    console.warn(`✗ ${gateway} gateway failed:`, error.message);
+                    continue;
+                }
+            }
+
+            if (!response || !response.ok) {
+                throw new Error(`Failed to fetch PDF from IPFS with all gateways. Last error: ${lastError}. The file may not be available on the IPFS network yet (can take a few minutes to propagate). Try again in a moment.`);
             }
 
             const encryptedDataJson = await response.text();

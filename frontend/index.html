@@ -133,27 +133,31 @@
             <div class="card">
                 <h3>Add Record for Patient</h3>
                 <p class="info-text" style="color: #6b7280; font-size: 14px; margin-bottom: 15px;">
-                    <strong>Note:</strong> Upload encrypted PDF to IPFS first, then provide the CID and encrypted AES key below.
-                    The AES key must be encrypted with the patient's public key.
+                    Upload a medical record for a patient. You can only upload to patients you have access to.
+                    The PDF will be encrypted with AES-256 before upload.
                 </p>
                 <div class="form-group">
-                    <label for="patientAddressForRecord">Patient Address:</label>
-                    <input type="text" id="patientAddressForRecord" placeholder="0x...">
+                    <label for="doctorPatientAddress">Patient Address:</label>
+                    <input type="text" id="doctorPatientAddress" placeholder="0x...">
+                    <small>You must have access permission from this patient</small>
                 </div>
                 <div class="form-group">
-                    <label for="doctorIpfsHash">IPFS Hash (CID) of Encrypted PDF:</label>
-                    <input type="text" id="doctorIpfsHash" placeholder="QmXXXXXXXXXXXXXXXXXXXXXX">
+                    <label for="doctorRecordFile">PDF File:</label>
+                    <input type="file" id="doctorRecordFile" accept=".pdf" />
                 </div>
                 <div class="form-group">
-                    <label for="doctorMetadata">Metadata:</label>
-                    <input type="text" id="doctorMetadata" placeholder="Blood Test - 2024-01-15">
+                    <label for="doctorRecordMetadata">Metadata (Description):</label>
+                    <input type="text" id="doctorRecordMetadata" placeholder="e.g., Lab Test Results - January 2024">
                 </div>
-                <div class="form-group">
-                    <label for="doctorEncryptedKey">Encrypted AES Key (hex):</label>
-                    <input type="text" id="doctorEncryptedKey" placeholder="0x...">
-                    <small>AES key encrypted with patient's public key</small>
+                <button id="doctorUploadRecordBtn" class="btn btn-success">Upload & Add Record</button>
+
+                <!-- Upload Progress -->
+                <div id="doctorUploadProgress" class="progress-bar-container hidden" style="margin-top: 15px;">
+                    <div class="progress-bar">
+                        <div id="doctorProgressBarFill" class="progress-bar-fill" style="width: 0%"></div>
+                    </div>
+                    <p id="doctorUploadStatus" style="text-align: center; margin-top: 10px; color: #6b7280; font-size: 14px;">Processing...</p>
                 </div>
-                <button id="addRecordForPatientBtn" class="btn btn-success">Add Record</button>
             </div>
 
             <!-- View Patient Records -->
@@ -165,39 +169,6 @@
                 </div>
                 <button id="loadPatientRecordsBtn" class="btn btn-secondary">Load Records</button>
                 <div id="patientRecordsList" class="records-list"></div>
-            </div>
-
-            <!-- Get Re-encrypted Key -->
-            <div class="card">
-                <h3>Get Record Key</h3>
-                <div class="form-group">
-                    <label for="keyPatientAddress">Patient Address:</label>
-                    <input type="text" id="keyPatientAddress" placeholder="0x...">
-                </div>
-                <div class="form-group">
-                    <label for="keyRecordId">Record ID:</label>
-                    <input type="number" id="keyRecordId" placeholder="1">
-                </div>
-                <button id="getKeyBtn" class="btn btn-primary">Get Key</button>
-                <div id="keyDisplay" class="key-display hidden"></div>
-            </div>
-        </section>
-
-        <!-- Utility Section -->
-        <section id="utilitySection" class="section hidden">
-            <h2>Utilities</h2>
-            <div class="card">
-                <h3>Check Access</h3>
-                <div class="form-group">
-                    <label for="checkPatientAddress">Patient Address:</label>
-                    <input type="text" id="checkPatientAddress" placeholder="0x...">
-                </div>
-                <div class="form-group">
-                    <label for="checkDoctorAddress">Doctor Address:</label>
-                    <input type="text" id="checkDoctorAddress" placeholder="0x...">
-                </div>
-                <button id="checkAccessBtn" class="btn btn-secondary">Check Access</button>
-                <div id="accessResult" class="result-display hidden"></div>
             </div>
         </section>
     </div>
